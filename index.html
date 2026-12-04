@@ -23,6 +23,12 @@
   posto à mão como aprovado no lugar de um aprovado indeferido), a vaga a mais é descontada das ociosas da cota que passa do
   Anexo I. Antes, a mesma vaga contava duas vezes no balanço, na tela da chamada e na chamada pública.
 
+  Revisão 10.2 (04/12/2026): no painel de impressão, "Quem ocupa vaga": a lista de quem está com vaga em cada curso (aprovados
+  com pré-matrícula concluída ou com pendência, quem foi confirmado na chamada dos classificáveis e quem entrou pela chamada
+  pública, pela mesma regra do balanço), com a cota, a forma de entrada, a situação e a heteroidentificação, para copiar,
+  imprimir ou salvar em PDF; filtro por fase (aprovados, chamada dos classificáveis, chamada pública). Na chamada pública,
+  quem tinha sido indeferido antes aparece com o motivo. Nada mais muda.
+
   Página única, sem bibliotecas e sem dados: nomes, regras e situações vêm da planilha, pela ponte
   (o App da Web do controle_base.gs). Pode ser aberta com dois cliques ou hospedada num link.
 
@@ -470,6 +476,16 @@
   .pub-curso table { width: 100%; }
   .pub-curso tr { break-inside: avoid; page-break-inside: avoid; }
   .pub-avisos p { margin: 0 0 6px; padding: 7px 10px; background: var(--ocre-fundo); border-left: 4px solid var(--ocre); }
+  /* ---------- quem ocupa vaga (lista por curso) */
+  .oc-curso h3 { margin: 5mm 0 1mm; font-size: 12pt; }
+  .oc-curso h4 { margin: 3mm 0 1mm; font-size: 10pt; }
+  .oc-resumo { font-size: 9pt !important; margin: 0 0 1.5mm !important; }
+  .oc-curso table { width: 100%; font-size: 9pt; margin: 0 0 2mm; }
+  .oc-curso thead { display: table-header-group; }
+  .oc-curso tr { break-inside: avoid; page-break-inside: avoid; }
+  .oc-curso small { display: block; font-size: 7.5pt; }
+  .oc-legenda { margin-top: 4mm; font-size: 8pt; }
+  .oc-legenda p { font-size: 8pt !important; margin: 0 0 1mm !important; }
   /* ---------- o dia da chamada: busca, presença, chave, histórico */
   .ch-barra { background: var(--papel); border-bottom: 1px solid var(--linha); padding: 8px 16px; display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
   .ch-barra #ch-busca { flex: 1 1 300px; min-width: 200px; max-width: 520px; height: 36px; padding: 0 10px; border: 1.5px solid var(--linha-forte); border-radius: 4px; font: inherit; background: #fff; color: inherit; }
@@ -562,6 +578,7 @@
     <button type="button" data-acao="atualizar">Atualizar agora</button>
     <button type="button" data-acao="imprimir" id="menu-imprimir" hidden>Imprimir…</button>
     <button type="button" data-acao="balanco" id="menu-balanco" hidden>Balanço de vagas</button>
+    <button type="button" data-acao="ocupam" id="menu-ocupam" hidden>Quem ocupa vaga</button>
     <button type="button" data-acao="chamada" id="menu-chamada" hidden>Chamada dos classificáveis</button>
     <button type="button" data-acao="publica" id="menu-publica" hidden>Chamada pública</button>
     <button type="button" data-acao="balcao" id="menu-balcao" hidden>Balcão (painel)</button>
@@ -944,7 +961,7 @@ const ATRASO_CLIQUE = 350;        // junta cliques seguidos na mesma pessoa numa
 const ATRASO_TEXTO = 1500;        // espera a pessoa parar de digitar
 const LIMITE = 30000;             // desiste de um pedido sem resposta
 const GUARDADO = 'prematricula-integrado:aparelho';
-const VERSAO_DA_TELA = '10.1';
+const VERSAO_DA_TELA = '10.2';
 const ROTULO_COTA = {
   AC: 'ampla concorrência',
   LB_PPI: 'baixa renda, pretos, pardos e indígenas', LB_Q: 'baixa renda, quilombolas', LB_PCD: 'baixa renda, pessoas com deficiência', LB_EP: 'baixa renda, escola pública',
@@ -1290,6 +1307,7 @@ function desenharTopo() {
   $('botao-imprimir').hidden = $('menu-imprimir').hidden || quem.hidden;   // o mesmo atalho na barra do topo (o CSS só o mostra em tela larga)
   $('menu-balanco').hidden = $('menu-imprimir').hidden;                    // o balanço abre no mesmo painel da impressão
   $('menu-publicar').hidden = $('menu-imprimir').hidden;
+  $('menu-ocupam').hidden = $('menu-imprimir').hidden;
   $('menu-balcao').hidden = !temDia();
   $('menu-publica').hidden = !temPublica();                               // pede a planilha na versão 13, com as colunas da chamada pública
   $('menu-chamada').hidden = !(cfg && Number(cfg.versao) >= 10);          // a chamada dos classificáveis usa o que a planilha guarda desde a versão 10
@@ -1774,6 +1792,7 @@ function ligarEventos() {
     if (acao === 'link') linkDaEquipe();
     if (acao === 'imprimir') abrirImpressao();
     if (acao === 'balanco') abrirImpressao('balanco');
+    if (acao === 'ocupam') abrirImpressao('ocupam');
     if (acao === 'chamada') { if (temPublica()) { cham.modo = 'class'; cham.troca = null; cham.proximo = ''; } abrirChamada(); }
     if (acao === 'publica') { cham.modo = 'pub'; cham.troca = null; cham.proximo = ''; abrirChamada(); }
     if (acao === 'publicar') abrirImpressao('publicar');
@@ -1868,7 +1887,7 @@ function carregarInicio() {
 /* 8. Impressão (pede a planilha na versão 8): tiras do checklist, lista   */
 /*    de pendências, lembretes e tiras em branco; "o que falta" na tela    */
 /* ====================================================================== */
-const MODOS = [['tiras', 'Tiras do checklist'], ['pendencias', 'Lista de pendências'], ['lembretes', 'Lembretes em branco'], ['brancas', 'Tiras em branco'], ['balanco', 'Balanço de vagas'], ['publicar', 'Para publicar']];
+const MODOS = [['tiras', 'Tiras do checklist'], ['pendencias', 'Lista de pendências'], ['lembretes', 'Lembretes em branco'], ['brancas', 'Tiras em branco'], ['balanco', 'Balanço de vagas'], ['ocupam', 'Quem ocupa vaga'], ['publicar', 'Para publicar']];
 const GRUPOS_DE_TIRAS = [['nova', 'Novas'], ['mudou', 'Mudaram desde a última impressão'], ['igual', 'Já impressas'], ['indeferida', 'Indeferidas (só entram se você marcar)']];
 /** De quem são as tiras: todos, só os aprovados, ou só quem ficou com vaga pela chamada dos classificáveis. */
 const SECOES_DE_TIRAS = [['todos', 'Todos'], ['aprovados', 'Aprovados'], ['chamada', 'Chamada dos classificáveis'], ['publica', 'Chamada pública']];
@@ -2290,7 +2309,7 @@ function quantidadesEmBranco(cfg) {
 function abrirImpressao(modo) {
   const painel = $('impressao');
   if (typeof modo === 'string') imp.modo = modo;
-  else if (imp.modo === 'balanco' || imp.modo === 'publicar') imp.modo = 'tiras';      // "Imprimir" abre nas tiras; o balanço tem o seu item no menu
+  else if (imp.modo === 'balanco' || imp.modo === 'publicar' || imp.modo === 'ocupam') imp.modo = 'tiras';      // "Imprimir" abre nas tiras; o balanço tem o seu item no menu
   if (!impPecas.modos) {
     impPecas.modos = el('div', { class: 'imp-modos', role: 'group', 'aria-label': 'O que imprimir' });
     impPecas.opcoes = el('div', { class: 'imp-opcoes' });
@@ -2326,8 +2345,10 @@ function montarOpcoes() {
     campo.addEventListener('input', function () { aoMudar(Math.max(0, Math.min(maximo, Math.floor(Number(campo.value) || 0)))); montarFolhas(); });
     return campo;
   };
-  impPecas.titulo.textContent = imp.modo === 'balanco' ? 'Balanço de vagas' : (imp.modo === 'publicar' ? 'Para publicar: quadro e listas' : 'Imprimir');
+  impPecas.titulo.textContent = imp.modo === 'balanco' ? 'Balanço de vagas' : (imp.modo === 'publicar' ? 'Para publicar: quadro e listas' : (imp.modo === 'ocupam' ? 'Quem ocupa vaga' : 'Imprimir'));
   impPecas.avisosPub = null;
+  impPecas.avisosOcupam = null;
+  impPecas.fasesOcupam = null;
   impPecas.botao = el('button', { class: 'botao principal', type: 'button', id: 'imp-botao', onclick: imprimirAgora });
   impPecas.lista = null;
   impPecas.secao = null;
@@ -2357,6 +2378,8 @@ function montarOpcoes() {
       el('div', { class: 'imp-linha' }, impPecas.botao)];
   } else if (imp.modo === 'publicar') {
     partes = opcoesParaPublicar(cfg);
+  } else if (imp.modo === 'ocupam') {
+    partes = opcoesDeQuemOcupa(cfg);
   } else if (imp.modo === 'lembretes') {
     impPecas.botao.textContent = 'Imprimir os lembretes';
     partes = [el('p', { text: 'Papel para marcar à mão o que falta e entregar ao candidato. Em geral saem três por folha: é só cortar na horizontal.' }),
@@ -2450,6 +2473,10 @@ function montarFolhas() {
   } else if (imp.modo === 'publicar') {
     conteudo = folhaParaPublicar(cfg);
     if (impPecas.avisosPub) trocarFilhos(impPecas.avisosPub, (publicarAPublica() ? avisosDaPublica(cfg) : avisosParaPublicar(dadosParaPublicar(cfg))).map(function (a) { return el('p', { text: a }); }));
+  } else if (imp.modo === 'ocupam') {
+    conteudo = folhaDeQuemOcupa(cfg);
+    if (impPecas.avisosOcupam) trocarFilhos(impPecas.avisosOcupam, avisosDeQuemOcupa(cfg).map(function (a) { return el('p', { text: a }); }));
+    if (impPecas.fasesOcupam) trocarFilhos(impPecas.fasesOcupam, elFasesDeQuemOcupa(cfg));
   } else if (imp.modo === 'lembretes') {
     const d = dadosDoLembrete(cfg), itens = [];
     for (let i = 0; i < imp.lembretes; i++) itens.push(elLembrete(cfg, d));
@@ -3141,6 +3168,203 @@ function opcoesParaPublicar(cfg) {
     el('div', { class: 'imp-linha' },
       el('button', { class: 'botao', type: 'button', id: 'pub-copiar-quadro', text: 'Copiar o quadro', onclick: function () { copiarDaFolha('pub-quadro', 'Quadro de vagas'); } }),
       el('button', { class: 'botao', type: 'button', id: 'pub-copiar-listas', text: 'Copiar as listas', onclick: function () { copiarDaFolha('pub-listas', 'Listas'); } }),
+      impPecas.botao)];
+}
+
+/* ====================================================================== */
+/* 10b. Quem ocupa vaga: a lista de quem está com vaga em cada curso       */
+/*      (um modo do painel de impressão; a regra é a do balanço de vagas)  */
+/* ====================================================================== */
+const ocup = { ordem: 'nome', publicar: false, curso: '', fase: '' };
+/** Fases do filtro: [código, botão, como aparece na linha do total]. */
+const FASES_DA_VAGA = [['', 'Todas', ''], ['aprovados', 'Aprovados', 'como aprovado'], ['chamada', 'Chamada dos classificáveis', 'pela chamada dos classificáveis'],
+  ['publica', 'Chamada pública', 'pela chamada pública']];
+/** [código, como aparece na coluna "Entrou por", como aparece na contagem]. */
+const ENTRADAS = [['aprovado', 'Aprovado', 'aprovados'], ['volta', 'Aprovado, de volta pela chamada', 'de volta pela chamada'],
+  ['chamada', 'Chamada dos classificáveis', 'chamada dos classificáveis'], ['publica', 'Chamada pública', 'chamada pública'],
+  ['atendido', 'Classificável sem registro de chamada', 'classificáveis sem registro de chamada']];
+
+/**
+ * Como a pessoa ocupa vaga, pela mesma regra do balanço de vagas; "" se não ocupa.
+ *   aprovado   aprovado com pré-matrícula concluída ou com pendência
+ *   volta      aprovado que não compareceu e voltou pela chamada dos classificáveis (ação excepcional)
+ *   chamada    classificável confirmado na chamada: ocupa a vaga desde o "Presente", antes mesmo dos documentos
+ *   publica    quem entrou pela chamada pública
+ *   atendido   classificável atendido sem registro de chamada (concluída ou com pendência)
+ * Indeferidos, quem não compareceu e aprovados ainda em "Aguardando" não ocupam vaga.
+ */
+function entradaNaVaga(v, cfg) {
+  const tipo = Logica.tipoSituacao(v.situacao);
+  if (tipo === 'fixa') return '';
+  const segura = tipo === 'concluida' || tipo === 'pendencia';
+  if (daPublica(v)) return 'publica';
+  if (v.lista === cfg.aprovado) return daChamada(v) ? 'volta' : (segura ? 'aprovado' : '');
+  if (daChamada(v)) return 'chamada';
+  return segura ? 'atendido' : '';
+}
+/** Quem entrou pela chamada pública estando indeferido antes (documentação, cota etc.): a planilha guarda a situação de antes. */
+function eraIndeferido(v) { return !!(v.pb && Logica.chave(v.pb.s0).indexOf('indeferid') === 0); }
+/** A pessoa (com a forma de entrada já calculada) está na fase escolhida no filtro? */
+function naFase(x, fase) {
+  if (!fase) return true;
+  if (fase === 'aprovados') return x.entrada === 'aprovado';
+  if (fase === 'chamada') return x.entrada === 'volta' || x.entrada === 'chamada' || x.entrada === 'atendido';
+  if (fase === 'publica') return x.entrada === 'publica';
+  return false;
+}
+function rotuloDaEntrada(e) { const x = ENTRADAS.filter(function (y) { return y[0] === e; })[0]; return x ? x[1] : ''; }
+function nomeDaVagaCurto(cota) { return cota === 'AC' ? 'ampla' : cota; }
+
+/** O complemento da forma de entrada: vaga remanejada, +1, vaga sem aprovado, cota em que o aprovado tinha sido aprovado. */
+function detalheDaEntrada(v, entrada, cfg) {
+  if (entrada === 'chamada' && v.ch) {
+    if (v.ch.o === Regra.MAIS1) return '+1 por troca manual';
+    if (v.ch.o === Regra.SEM) return 'vaga sem aprovado no resultado';
+    if (v.ch.o && v.ch.o !== v.cota && cfg.cotas.indexOf(v.ch.o) >= 0) return 'vaga remanejada de ' + nomeDaVagaCurto(v.ch.o);
+  }
+  if (entrada === 'publica' && v.pb) {
+    const partes = [];
+    if (v.lista === cfg.aprovado && v.pb.c0) partes.push('aprovado em ' + nomeDaVagaCurto(v.pb.c0) + ' no resultado');
+    if (eraIndeferido(v)) partes.push('tinha sido indeferido' + (v.pb.m0 ? ' (' + v.pb.m0 + ')' : ''));
+    return partes.join('; ');
+  }
+  return '';
+}
+
+/**
+ * Heteroidentificação de quem ocupa vaga PPI. O que a equipe pôs na coluna da planilha vale quando é Deferida, Indeferida
+ * ou Em recurso. Fora isso: "Deferida" quando a declaração de cor/raça com parecer deferido está marcada; sem ela,
+ * "Aguardando resultado". Indígenas não passam pela banca (os documentos deles são outros).
+ */
+function heteroNaLista(v, cfg) {
+  if (v.cota !== 'LB_PPI' && v.cota !== 'LI_PPI') return '';
+  const docs = v.docs || {};
+  const deEtnia = function (qual) { return (cfg.regras || []).filter(function (r) { return Logica.chave(r.vale) === Logica.chave(qual) && r.codigo in docs; }); };
+  const negros = deEtnia(ETNIAS[0]), indigenas = deEtnia(ETNIAS[1]);
+  const h = Logica.chave(v.hetero);
+  if (h.indexOf('indeferid') === 0 || h.indexOf('em_recurso') === 0 || h.indexOf('deferid') === 0) return v.hetero;
+  if (negros.length) return negros.some(function (r) { return docs[r.codigo] === 1; }) ? 'Deferida' : 'Aguardando resultado';
+  if (indigenas.length) return 'Indígena: sem banca';
+  return v.banca ? 'Aguardando resultado' : '';
+}
+
+/** Por curso: quem ocupa vaga (só a fase do filtro, a não ser com "todasAsFases"), com as contagens por cota e por forma de entrada. */
+function dadosDeQuemOcupa(cfg, todasAsFases) {
+  const todos = Object.keys(estado.candidatos).map(visao);
+  return cfg.cursos.filter(function (c) { return !ocup.curso || c.nome === ocup.curso; }).map(function (c) {
+    const doCurso = todos.filter(function (v) { return v.curso === c.nome; });
+    let pessoas = doCurso.map(function (v) { return { v: v, entrada: entradaNaVaga(v, cfg) }; })
+      .filter(function (x) { return x.entrada; })
+      .sort(function (a, b) { return a.v.nome.localeCompare(b.v.nome, 'pt-BR'); });
+    const ocupadas = pessoas.length;
+    if (!todasAsFases) pessoas = pessoas.filter(function (x) { return naFase(x, ocup.fase); });
+    const porCota = {}, porEntrada = {};
+    pessoas.forEach(function (x) {
+      const k = cfg.cotas.indexOf(x.v.cota) >= 0 ? x.v.cota : '';
+      porCota[k] = (porCota[k] || 0) + 1;
+      porEntrada[x.entrada] = (porEntrada[x.entrada] || 0) + 1;
+    });
+    const aguardando = doCurso.filter(function (v) {
+      return v.lista === cfg.aprovado && !daPublica(v) && !daChamada(v) && Logica.tipoSituacao(v.situacao) === 'aguardando';
+    }).length;
+    return { curso: c.nome, vagas: Number(c.vagas) || 0, ocupadas: ocupadas, pessoas: pessoas, porCota: porCota, porEntrada: porEntrada, aguardando: aguardando };
+  });
+}
+
+function avisosDeQuemOcupa(cfg) {
+  const dados = dadosDeQuemOcupa(cfg, true), avisos = [];
+  const aguardando = dados.filter(function (d) { return d.aguardando; });
+  if (aguardando.length) avisos.push('Ainda há aprovados em "Aguardando" (' + aguardando.map(function (d) { return d.curso + ' ' + d.aguardando; }).join(', ') +
+    '). Eles não entram na lista. Se o prazo dos aprovados já terminou, use na planilha o menu Pré-matrícula > Encerrar a pré-matrícula dos aprovados.');
+  const acima = dados.filter(function (d) { return d.vagas && d.pessoas.length > d.vagas; });
+  if (acima.length) avisos.push('Há mais pessoas com vaga do que vagas em ' + acima.map(function (d) { return d.curso + ' (' + d.pessoas.length + ' para ' + d.vagas + ')'; }).join(', ') + '. Confira na planilha.');
+  if (temPendencia()) avisos.push('Há marcações ainda não salvas. Espere a tela dizer "Tudo salvo".');
+  return avisos;
+}
+
+function folhaDeQuemOcupa(cfg) {
+  const dados = dadosDeQuemOcupa(cfg), publicar = ocup.publicar;
+  const fase = FASES_DA_VAGA.filter(function (f) { return f[0] === ocup.fase; })[0] || FASES_DA_VAGA[0];
+  const th = function (texto, largura, extra) { return el('th', { style: CELULA + 'background:#e6e6e6;font-weight:bold;text-align:center;width:' + largura + ';' + (extra || ''), text: texto }); };
+  const td = function (texto, extra) { return el('td', { style: CELULA + 'vertical-align:top;' + (extra || ''), text: String(texto) }); };
+  const centro = 'text-align:center;';
+  const contagem = function (lista) { return lista.map(function (x) { return x[0] + ' ' + x[1]; }).join(' · '); };
+  const blocos = dados.map(function (d) {
+    const n = d.pessoas.length;
+    const temHetero = !publicar && d.pessoas.some(function (x) { return heteroNaLista(x.v, cfg); });
+    const cabecalho = el('tr', {}, th('Nº', '6%'), th('Nome', publicar ? '46%' : '30%', 'text-align:left;'), th('Inscrição', publicar ? '12%' : '9%'), th('Cota', publicar ? '11%' : '8%'),
+      th('Entrou por', publicar ? '25%' : (temHetero ? '22%' : '30%'), 'text-align:left;'),
+      publicar ? null : th('Situação', temHetero ? '10%' : '17%'), temHetero ? th('Heteroidentificação', '15%', 'text-align:left;') : null);
+    let ordem = 0;
+    const linha = function (x) {
+      const v = x.v, detalhe = publicar ? '' : detalheDaEntrada(v, x.entrada, cfg);
+      ordem++;
+      return el('tr', { 'data-insc': v.insc, 'data-entrada': x.entrada }, td(ordem, centro), td(v.nome), td(v.insc, centro), td(v.cota || '—', centro),
+        el('td', { style: CELULA + 'vertical-align:top;' }, rotuloDaEntrada(x.entrada), detalhe ? el('small', { text: detalhe }) : null),
+        publicar ? null : td(v.situacao || '', centro), temHetero ? td(heteroNaLista(v, cfg)) : null);
+    };
+    const tabela = function (lista) {
+      return el('table', { class: 'pub', style: 'border-collapse:collapse;width:100%;' }, el('thead', {}, cabecalho.cloneNode(true)), el('tbody', {}, lista.map(linha)));
+    };
+    let corpo;
+    if (!n) corpo = el('p', { text: fase[0] ? 'Ninguém nesta fase neste curso.' : 'Ninguém ocupa vaga neste curso ainda.' });
+    else if (ocup.ordem === 'cota') {
+      corpo = cfg.cotas.concat(['']).map(function (k) {
+        const lista = d.pessoas.filter(function (x) { return (cfg.cotas.indexOf(x.v.cota) >= 0 ? x.v.cota : '') === k; });
+        if (!lista.length) return null;
+        return [el('h4', { text: (k ? (k === 'AC' ? 'Ampla concorrência (AC)' : 'Reserva de vagas ' + k) : 'Sem cota na planilha') + ' · ' + lista.length }), tabela(lista)];
+      });
+    } else corpo = tabela(d.pessoas);
+    const cotas = cfg.cotas.filter(function (k) { return d.porCota[k]; }).map(function (k) { return [k, d.porCota[k]]; });
+    if (d.porCota['']) cotas.push(['sem cota', d.porCota['']]);
+    const entradas = ENTRADAS.filter(function (e) { return d.porEntrada[e[0]]; }).map(function (e) { return [e[2], d.porEntrada[e[0]]]; });
+    return el('div', { class: 'oc-curso', 'data-curso': d.curso },
+      el('h3', { text: d.curso }),
+      el('p', { class: 'oc-resumo oc-total', text: fase[0] ? n + (n === 1 ? ' pessoa' : ' pessoas') + ' com vaga ' + fase[2] + '. No curso, ' + d.ocupadas + ' de ' + d.vagas + (d.vagas === 1 ? ' vaga ocupada.' : ' vagas ocupadas.') :
+        n + (n === 1 ? ' pessoa' : ' pessoas') + ' com vaga, de ' + d.vagas + (d.vagas === 1 ? ' vaga.' : ' vagas.') }),
+      n ? el('p', { class: 'oc-resumo', text: 'Por cota: ' + contagem(cotas) + '.' }) : null,
+      n && !publicar ? el('p', { class: 'oc-resumo', text: 'Por forma de entrada: ' + contagem(entradas) + '.' }) : null,
+      corpo);
+  });
+  return [
+    el('div', { class: 'lp-cab' }, el('strong', { text: (publicar ? 'Pré-matriculados' : 'Quem ocupa vaga') + (fase[0] ? ' · ' + fase[1] : '') }), el('span', { text: doProcesso(cfg) + ' · retrato de ' + hoje() })),
+    el('div', { id: 'oc-listas' }, blocos.length ? blocos : el('p', { text: 'Nenhum curso na aba Config da planilha.' })),
+    publicar ? null : el('div', { class: 'oc-legenda' },
+      el('p', { text: 'Ocupa vaga: aprovado com pré-matrícula concluída ou com pendência; quem foi confirmado na chamada dos classificáveis (desde o "Presente", antes mesmo dos documentos); quem entrou pela chamada pública. É a mesma conta do balanço de vagas.' }),
+      el('p', { text: 'Não entram: indeferidos, quem não compareceu e aprovados ainda em "Aguardando". Cota: a da vaga ocupada (na chamada pública, ampla).' }),
+      el('p', { text: 'Heteroidentificação (só nas vagas PPI): o resultado anotado na planilha; sem ele, "Deferida" quando a declaração de cor/raça com parecer deferido está marcada e "Aguardando resultado" quando não está. Indígenas não passam pela banca.' }))
+  ];
+}
+
+/** Botões do filtro por fase, com quantas pessoas cada fase tem (nos cursos escolhidos). Redesenhados junto com a folha. */
+function elFasesDeQuemOcupa(cfg) {
+  const todos = [].concat.apply([], dadosDeQuemOcupa(cfg, true).map(function (d) { return d.pessoas; }));
+  return [el('span', { text: 'Fase:' })].concat(FASES_DA_VAGA.map(function (f) {
+    const n = todos.filter(function (x) { return naFase(x, f[0]); }).length;
+    return el('button', { class: 'botao pequeno', type: 'button', 'aria-pressed': ocup.fase === f[0] ? 'true' : 'false', 'data-valor': f[0], 'data-foco': 'oc-fase:' + f[0], text: f[1] + ' (' + n + ')',
+      onclick: function () { if (ocup.fase === f[0]) return; ocup.fase = f[0]; montarFolhas(); } });
+  }));
+}
+function opcoesDeQuemOcupa(cfg) {
+  impPecas.botao.textContent = 'Imprimir ou salvar em PDF';
+  const grupo = function (rotulo, id, valores, atual, escolher) {
+    return el('div', { class: 'imp-linha imp-secao', id: id, role: 'group', 'aria-label': rotulo }, el('span', { text: rotulo }),
+      valores.map(function (x) {
+        return el('button', { class: 'botao pequeno', type: 'button', 'aria-pressed': atual === x[0] ? 'true' : 'false', 'data-valor': x[0], text: x[1],
+          onclick: function () { if (atual === x[0]) return; escolher(x[0]); montarOpcoes(); desenharImpressao(); } });
+      }));
+  };
+  if (ocup.curso && !cfg.cursos.some(function (c) { return c.nome === ocup.curso; })) ocup.curso = '';
+  const chave = el('input', { type: 'checkbox', id: 'oc-publicar', checked: ocup.publicar });
+  chave.addEventListener('change', function () { ocup.publicar = chave.checked; montarFolhas(); });
+  return [el('p', { text: 'Quem está com vaga em cada curso: aprovados com pré-matrícula concluída ou com pendência, quem foi confirmado na chamada dos classificáveis e quem entrou pela chamada pública. É a mesma conta do balanço de vagas. Use "Fase" para ver só uma delas. Os números são os deste momento: confira "Tudo salvo" e use "Atualizar agora" antes de copiar.' }),
+    (impPecas.avisosOcupam = el('div', { class: 'pub-avisos' })),
+    cfg.cursos.length > 1 ? grupo('Curso:', 'oc-qual-curso', [['', 'Todos']].concat(cfg.cursos.map(function (c) { return [c.nome, c.nome]; })), ocup.curso, function (x) { ocup.curso = x; }) : null,
+    (impPecas.fasesOcupam = el('div', { class: 'imp-linha imp-secao', id: 'oc-fase', role: 'group', 'aria-label': 'Fase' })),
+    grupo('Ordem:', 'oc-ordem', [['nome', 'Alfabética'], ['cota', 'Por cota']], ocup.ordem, function (x) { ocup.ordem = x; }),
+    el('div', { class: 'imp-linha' }, el('label', { class: 'imp-chave' }, chave, 'Só nome, inscrição, cota e forma de entrada (para publicar)')),
+    el('div', { class: 'imp-linha' },
+      el('button', { class: 'botao', type: 'button', id: 'oc-copiar', text: 'Copiar a lista', onclick: function () { copiarDaFolha('oc-listas', 'Lista'); } }),
       impPecas.botao)];
 }
 
