@@ -19,6 +19,10 @@
   para o controle_base.gs versão 4 ou mais nova;
   a impressão das tiras do checklist só aparece com a planilha na versão 8, e a chamada dos classificáveis, na versão 10)
 
+  Revisão 10.1 (04/12/2026): no balanço de vagas, quando o curso tem mais aprovados do que vagas (por exemplo, um classificável
+  posto à mão como aprovado no lugar de um aprovado indeferido), a vaga a mais é descontada das ociosas da cota que passa do
+  Anexo I. Antes, a mesma vaga contava duas vezes no balanço, na tela da chamada e na chamada pública.
+
   Página única, sem bibliotecas e sem dados: nomes, regras e situações vêm da planilha, pela ponte
   (o App da Web do controle_base.gs). Pode ser aberta com dois cliques ou hospedada num link.
 
@@ -940,7 +944,7 @@ const ATRASO_CLIQUE = 350;        // junta cliques seguidos na mesma pessoa numa
 const ATRASO_TEXTO = 1500;        // espera a pessoa parar de digitar
 const LIMITE = 30000;             // desiste de um pedido sem resposta
 const GUARDADO = 'prematricula-integrado:aparelho';
-const VERSAO_DA_TELA = 10;
+const VERSAO_DA_TELA = '10.1';
 const ROTULO_COTA = {
   AC: 'ampla concorrência',
   LB_PPI: 'baixa renda, pretos, pardos e indígenas', LB_Q: 'baixa renda, quilombolas', LB_PCD: 'baixa renda, pessoas com deficiência', LB_EP: 'baixa renda, escola pública',
@@ -2100,6 +2104,9 @@ function folhaDePendencias(cfg) {
  * Classificável confirmado na chamada (planilha na versão 10) ocupa a vaga desde o "Presente" e desconta da cota de origem
  * da vaga; o +1 da troca manual não tem origem e aparece à parte. Sem registro de chamada, o classificável que já foi
  * atendido (concluída ou com pendência) ocupa uma das vagas ociosas do curso.
+ * Mais aprovados do que vagas no curso (por exemplo, um classificável posto à mão como aprovado no lugar de outro aprovado,
+ * que foi indeferido): o excedente sai das vagas ociosas da cota em que os aprovados passam do Anexo I, para a mesma vaga
+ * não ser liberada duas vezes. Sem o Anexo I, ou se não couber ali, o excedente sai só do total do curso.
  */
 function dadosDoBalanco(cfg) {
   const todos = Object.keys(estado.candidatos).map(visao);
@@ -2151,9 +2158,21 @@ function dadosDoBalanco(cfg) {
     cfg.cotas.forEach(function (k) { d.ociosas[k] = d.liberadas[k] + d.aguardando[k]; });
     d.totalAprovados = soma(d.aprovados) + d.semCota;
     d.semAprovado = Math.max(0, d.vagas - d.totalAprovados);
+    // aprovados além das vagas do curso: a vaga a mais é descontada na cota em que os aprovados passam do Anexo I
+    d.excesso = Math.max(0, d.totalAprovados - d.vagas);
+    d.descontadas = zeros();
+    if (d.excesso && d.anexo) {
+      let resta = d.excesso;
+      cfg.cotas.forEach(function (k) {
+        if (!resta || !(k in d.anexo)) return;
+        const corte = Math.min(resta, Math.max(0, d.aprovados[k] - (Number(d.anexo[k]) || 0)), d.ociosas[k]);
+        if (corte > 0) { d.descontadas[k] = corte; d.ociosas[k] -= corte; resta -= corte; }
+      });
+    }
+    d.excessoSemCota = d.excesso - soma(d.descontadas);      // o que não coube em nenhuma cota: sai só do total do curso
     d.totalOciosas = soma(d.ociosas);
     cfg.cotas.forEach(function (k) { d.chSaldo[k] = d.ociosas[k] - d.chUsadas[k]; });
-    d.aOfertar = Math.max(0, d.totalOciosas + d.semAprovado - d.chamados - d.chTotal - d.pub);
+    d.aOfertar = Math.max(0, d.totalOciosas + d.semAprovado - d.excessoSemCota - d.chamados - d.chTotal - d.pub);
     d.soma = soma;
     return d;
   });
@@ -2180,7 +2199,20 @@ function folhaDoBalanco(cfg) {
     }
     if (d.pub) notas.push(el('div', {}, 'Com vaga pela chamada pública (ampla, sem cota de origem): ', el('b', { text: String(d.pub) })));
     if (d.semCota) notas.push(el('div', { text: 'Atenção: ' + d.semCota + (d.semCota === 1 ? ' aprovado está sem cota na planilha e ficou' : ' aprovados estão sem cota na planilha e ficaram') + ' fora do quadro.' }));
-    if (d.totalAprovados > d.vagas) notas.push(el('div', { text: 'Atenção: há mais aprovados (' + d.totalAprovados + ') do que vagas (' + d.vagas + '). Confira as vagas do curso na aba Config.' }));
+    if (d.excesso) {
+      const cortes = cfg.cotas.filter(function (k) { return d.descontadas[k]; }), n = d.soma(d.descontadas);
+      const partes = ['Atenção: há mais aprovados (' + d.totalAprovados + ') do que vagas (' + d.vagas + ').'];
+      if (n) {
+        partes.push(cortes.map(function (k) { return k + ' tem ' + d.aprovados[k] + ' aprovados para ' + (Number(d.anexo[k]) || 0) + (Number(d.anexo[k]) === 1 ? ' vaga' : ' vagas') + ' no Anexo I'; }).join('; ') + '. ' +
+          (n === 1 ? 'A vaga a mais foi descontada' : 'As ' + n + ' vagas a mais foram descontadas') + ' das vagas ociosas ' + (cortes.length === 1 ? 'dessa cota' : 'dessas cotas') +
+          ', para a mesma vaga não ser liberada duas vezes (por exemplo, quem foi posto à mão no lugar de outro aprovado).');
+      }
+      if (d.excessoSemCota) {
+        partes.push((d.excessoSemCota === 1 ? '1 vaga a mais não coube em nenhuma cota e foi descontada' : d.excessoSemCota + ' vagas a mais não couberam em nenhuma cota e foram descontadas') +
+          ' só do total do curso. Confira as vagas do curso e o Anexo I na aba Config.');
+      }
+      notas.push(el('div', { text: partes.join(' ') }));
+    }
     return el('section', { class: 'bal-curso', 'data-curso': d.curso },
       el('h3', {}, el('span', { text: d.curso }), el('span', { class: 'bal-total' }, 'Vagas ociosas no curso: ', el('b', { text: String(d.aOfertar) }))),
       el('table', { class: 'bal' },
@@ -2191,6 +2223,7 @@ function folhaDoBalanco(cfg) {
           linha(d, 'Seguram a vaga (concluídas e com pendência)', d.seguram, d.soma(d.seguram), 'seguram'),
           linha(d, 'Liberadas (indeferidas e não compareceram)', d.liberadas, d.soma(d.liberadas), 'liberadas'),
           linha(d, 'Ainda aguardando', d.aguardando, d.soma(d.aguardando), 'aguardando'),
+          d.soma(d.descontadas) ? linha(d, 'Aprovados além do Anexo I (descontados)', d.descontadas, d.soma(d.descontadas), 'descontadas') : null,
           linha(d, 'Vagas ociosas', d.ociosas, d.totalOciosas, 'ociosas'),
           d.chTotal ? linha(d, 'Ocupadas na chamada dos classificáveis', d.chUsadas, d.soma(d.chUsadas), 'ch-usadas') : null,
           d.chTotal ? linha(d, 'Saldo (ociosas menos ocupadas na chamada)', d.chSaldo, d.soma(d.chSaldo), 'saldo') : null,
@@ -2201,10 +2234,13 @@ function folhaDoBalanco(cfg) {
     el('div', { class: 'lp-cab' }, el('strong', { text: 'Balanço de vagas' }), el('span', { text: doProcesso(cfg) + ' · emitido em ' + hoje() })),
     blocos.length ? blocos : el('p', { text: 'Nenhum curso na aba Config da planilha.' }),
     el('div', { class: 'bal-legenda' },
-      el('div', { text: 'Vagas ociosas = liberadas + ainda aguardando, na cota em que a pessoa foi aprovada. O remanejamento entre cotas não está aplicado.' }),
+      el('div', { text: 'Vagas ociosas = liberadas + ainda aguardando, na cota em que a pessoa foi aprovada' +
+        (dados.some(function (d) { return d.soma(d.descontadas); }) ? ', menos os aprovados além do Anexo I quando o curso tem mais aprovados do que vagas' : '') +
+        '. O remanejamento entre cotas não está aplicado.' }),
       el('div', { text: 'Vagas ociosas no curso = vagas ociosas + vagas sem aprovado no resultado − ' +
         (dados.some(function (d) { return d.chTotal; }) ? 'classificáveis com vaga (pela chamada, ou já atendidos).' : 'classificáveis já atendidos.') +
-        (dados.some(function (d) { return d.pub; }) ? ' Quem entrou pela chamada pública também é descontado.' : '') }),
+        (dados.some(function (d) { return d.pub; }) ? ' Quem entrou pela chamada pública também é descontado.' : '') +
+        (dados.some(function (d) { return d.excessoSemCota; }) ? ' Os aprovados além do total de vagas também são descontados.' : '') }),
       el('div', { text: 'Classificáveis na lista: quem ainda aguarda em cada lista. Quem está em mais de uma lista conta uma vez no total.' }))
   ];
 }
@@ -2791,7 +2827,8 @@ function elVagaEProximo(d) {
     if (r.livres) texto = 'O total de vagas do curso foi atingido.';
     else if (!r.comVaga && !Regra.ORIGENS.some(function (o) { return r.quadro[o].ociosas; })) texto = 'Não há vagas ociosas neste curso.';
     return el('section', { class: 'ch-bloco' }, el('div', { class: 'ch-vaga fim' }, el('div', { class: 'ch-rotulo', text: 'Chamada de ' + d.curso }), el('p', { class: 'ch-grande', text: texto }),
-      r.livres ? el('p', { text: (r.semOferta === 1 ? 'Sobrou 1 vaga, que fica sem oferta' : 'Sobraram ' + r.semOferta + ' vagas, que ficam sem oferta') + ': há vaga a mais dada por troca manual (+1).' }) : null));
+      r.livres ? el('p', { text: (r.semOferta === 1 ? 'Sobrou 1 vaga, que fica sem oferta' : 'Sobraram ' + r.semOferta + ' vagas, que ficam sem oferta') +
+        (r.mais1 ? ': há vaga a mais dada por troca manual (+1).' : ': há mais aprovados do que vagas no curso (veja o balanço).') }) : null));
   }
   const q = r.quadro[vaga.origem];
   const titulo = vaga.origem === Regra.SEM ? 'Vaga sem aprovado no resultado' : 'Vaga de ' + Regra.nomeDaVaga(vaga.origem);
