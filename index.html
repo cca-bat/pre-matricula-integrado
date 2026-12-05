@@ -29,6 +29,12 @@
   imprimir ou salvar em PDF; filtro por fase (aprovados, chamada dos classificáveis, chamada pública). Na chamada pública,
   quem tinha sido indeferido antes aparece com o motivo. Nada mais muda.
 
+  Revisão 10.2.1 (04/12/2026): na chamada, o registro de quem chegou passa a se chamar "Chegou" (botão da lista),
+  "Registrar chegada" (busca) e "Chegada registrada" (contagem), e a chave, "Pular quem não registrou chegada", para não
+  ser confundido com o "Presente" do cartão, que dá a vaga. No painel de impressão, "Termo de interesse": a lista, em ordem
+  alfabética, de quem ainda pode ficar sem vaga numa chamada, para assinar e entrar nas vagas remanescentes (item 14 dos
+  editais), com o e-mail e o telefone em parte, para conferir. A planilha não muda (funciona com a versão 13).
+
   Página única, sem bibliotecas e sem dados: nomes, regras e situações vêm da planilha, pela ponte
   (o App da Web do controle_base.gs). Pode ser aberta com dois cliques ou hospedada num link.
 
@@ -486,6 +492,26 @@
   .oc-curso small { display: block; font-size: 7.5pt; }
   .oc-legenda { margin-top: 4mm; font-size: 8pt; }
   .oc-legenda p { font-size: 8pt !important; margin: 0 0 1mm !important; }
+  /* ---------- termo de interesse por vagas remanescentes (uma página por bloco de nomes) */
+  @page termo { size: A4 landscape; margin: 10mm; }
+  .tm-pagina { page: termo; break-after: page; page-break-after: always; }
+  #folhas.paisagem { width: 297mm; }
+  .tm-pagina:last-child { break-after: auto; page-break-after: auto; }
+  .tm-pagina + .tm-pagina { border-top: 1px dashed #999; margin-top: 6mm; padding-top: 6mm; }
+  .tm-pagina h3 { margin: 0; font-size: 12.5pt; text-align: center; }
+  #folhas p.tm-sub { text-align: center; font-size: 9pt; margin: 0.4mm 0 0; }
+  .tm-decl { margin-top: 2.4mm; }
+  #folhas .tm-decl p, .tm-decl li { font-size: 8.4pt; }
+  .tm-decl ul { margin: 0.6mm 0 1mm; padding-left: 5mm; }
+  .tm-t { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 2mm; font-size: 8.6pt; }
+  .tm-t th, .tm-t td { border: 0.2mm solid #000; padding: 0.8mm 1.2mm; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  .tm-t th { font-weight: 700; background: #e6e6e6; font-size: 8pt; }
+  .tm-t td { height: 10mm; }
+  .tm-t td.tm-contato { font-size: 7.8pt; overflow-wrap: normal; word-break: normal; }
+  .tm-t tr { break-inside: avoid; page-break-inside: avoid; }
+  .tm-cor { display: block; border-bottom: 0.2mm dashed #555; height: 4.4mm; }
+  .tm-pe { display: flex; justify-content: space-between; margin-top: 1.2mm; font-size: 8pt; }
+  @media print { .tm-pagina + .tm-pagina { border-top: 0; margin-top: 0; padding-top: 0; } }
   /* ---------- o dia da chamada: busca, presença, chave, histórico */
   .ch-barra { background: var(--papel); border-bottom: 1px solid var(--linha); padding: 8px 16px; display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
   .ch-barra #ch-busca { flex: 1 1 300px; min-width: 200px; max-width: 520px; height: 36px; padding: 0 10px; border: 1.5px solid var(--linha-forte); border-radius: 4px; font: inherit; background: #fff; color: inherit; }
@@ -579,6 +605,7 @@
     <button type="button" data-acao="imprimir" id="menu-imprimir" hidden>Imprimir…</button>
     <button type="button" data-acao="balanco" id="menu-balanco" hidden>Balanço de vagas</button>
     <button type="button" data-acao="ocupam" id="menu-ocupam" hidden>Quem ocupa vaga</button>
+    <button type="button" data-acao="termo" id="menu-termo" hidden>Termo de interesse (remanescentes)</button>
     <button type="button" data-acao="chamada" id="menu-chamada" hidden>Chamada dos classificáveis</button>
     <button type="button" data-acao="publica" id="menu-publica" hidden>Chamada pública</button>
     <button type="button" data-acao="balcao" id="menu-balcao" hidden>Balcão (painel)</button>
@@ -855,12 +882,12 @@ const Regra = (function () {
     itens.forEach(function (x) { n[x.como] = (n[x.como] || 0) + 1; });
     if (n.vaga === itens.length) return 'todos já com vaga';
     if (n.ausente === itens.length) return 'todos chamados e ausentes';
-    if (n.sem_presenca === itens.length) return 'ninguém com presença registrada';
+    if (n.sem_presenca === itens.length) return 'ninguém com chegada registrada';
     const partes = [];
     if (n.vaga) partes.push(n.vaga + ' com vaga');
     if (n.ausente) partes.push(n.ausente + (n.ausente === 1 ? ' ausente' : ' ausentes'));
     if (n.indeferido) partes.push(n.indeferido + (n.indeferido === 1 ? ' indeferido' : ' indeferidos'));
-    if (n.sem_presenca) partes.push(n.sem_presenca + ' sem presença registrada');
+    if (n.sem_presenca) partes.push(n.sem_presenca + ' sem chegada registrada');
     return partes.join(', ');
   }
 
@@ -961,7 +988,7 @@ const ATRASO_CLIQUE = 350;        // junta cliques seguidos na mesma pessoa numa
 const ATRASO_TEXTO = 1500;        // espera a pessoa parar de digitar
 const LIMITE = 30000;             // desiste de um pedido sem resposta
 const GUARDADO = 'prematricula-integrado:aparelho';
-const VERSAO_DA_TELA = '10.2';
+const VERSAO_DA_TELA = '10.2.1';
 const ROTULO_COTA = {
   AC: 'ampla concorrência',
   LB_PPI: 'baixa renda, pretos, pardos e indígenas', LB_Q: 'baixa renda, quilombolas', LB_PCD: 'baixa renda, pessoas com deficiência', LB_EP: 'baixa renda, escola pública',
@@ -1308,6 +1335,7 @@ function desenharTopo() {
   $('menu-balanco').hidden = $('menu-imprimir').hidden;                    // o balanço abre no mesmo painel da impressão
   $('menu-publicar').hidden = $('menu-imprimir').hidden;
   $('menu-ocupam').hidden = $('menu-imprimir').hidden;
+  $('menu-termo').hidden = $('menu-imprimir').hidden || !temChamada();
   $('menu-balcao').hidden = !temDia();
   $('menu-publica').hidden = !temPublica();                               // pede a planilha na versão 13, com as colunas da chamada pública
   $('menu-chamada').hidden = !(cfg && Number(cfg.versao) >= 10);          // a chamada dos classificáveis usa o que a planilha guarda desde a versão 10
@@ -1793,6 +1821,7 @@ function ligarEventos() {
     if (acao === 'imprimir') abrirImpressao();
     if (acao === 'balanco') abrirImpressao('balanco');
     if (acao === 'ocupam') abrirImpressao('ocupam');
+    if (acao === 'termo') abrirImpressao('termo');
     if (acao === 'chamada') { if (temPublica()) { cham.modo = 'class'; cham.troca = null; cham.proximo = ''; } abrirChamada(); }
     if (acao === 'publica') { cham.modo = 'pub'; cham.troca = null; cham.proximo = ''; abrirChamada(); }
     if (acao === 'publicar') abrirImpressao('publicar');
@@ -1887,7 +1916,7 @@ function carregarInicio() {
 /* 8. Impressão (pede a planilha na versão 8): tiras do checklist, lista   */
 /*    de pendências, lembretes e tiras em branco; "o que falta" na tela    */
 /* ====================================================================== */
-const MODOS = [['tiras', 'Tiras do checklist'], ['pendencias', 'Lista de pendências'], ['lembretes', 'Lembretes em branco'], ['brancas', 'Tiras em branco'], ['balanco', 'Balanço de vagas'], ['ocupam', 'Quem ocupa vaga'], ['publicar', 'Para publicar']];
+const MODOS = [['tiras', 'Tiras do checklist'], ['pendencias', 'Lista de pendências'], ['lembretes', 'Lembretes em branco'], ['brancas', 'Tiras em branco'], ['balanco', 'Balanço de vagas'], ['ocupam', 'Quem ocupa vaga'], ['publicar', 'Para publicar'], ['termo', 'Termo de interesse']];
 const GRUPOS_DE_TIRAS = [['nova', 'Novas'], ['mudou', 'Mudaram desde a última impressão'], ['igual', 'Já impressas'], ['indeferida', 'Indeferidas (só entram se você marcar)']];
 /** De quem são as tiras: todos, só os aprovados, ou só quem ficou com vaga pela chamada dos classificáveis. */
 const SECOES_DE_TIRAS = [['todos', 'Todos'], ['aprovados', 'Aprovados'], ['chamada', 'Chamada dos classificáveis'], ['publica', 'Chamada pública']];
@@ -2309,7 +2338,7 @@ function quantidadesEmBranco(cfg) {
 function abrirImpressao(modo) {
   const painel = $('impressao');
   if (typeof modo === 'string') imp.modo = modo;
-  else if (imp.modo === 'balanco' || imp.modo === 'publicar' || imp.modo === 'ocupam') imp.modo = 'tiras';      // "Imprimir" abre nas tiras; o balanço tem o seu item no menu
+  else if (imp.modo === 'balanco' || imp.modo === 'publicar' || imp.modo === 'ocupam' || imp.modo === 'termo') imp.modo = 'tiras';      // "Imprimir" abre nas tiras; o balanço tem o seu item no menu
   if (!impPecas.modos) {
     impPecas.modos = el('div', { class: 'imp-modos', role: 'group', 'aria-label': 'O que imprimir' });
     impPecas.opcoes = el('div', { class: 'imp-opcoes' });
@@ -2345,10 +2374,11 @@ function montarOpcoes() {
     campo.addEventListener('input', function () { aoMudar(Math.max(0, Math.min(maximo, Math.floor(Number(campo.value) || 0)))); montarFolhas(); });
     return campo;
   };
-  impPecas.titulo.textContent = imp.modo === 'balanco' ? 'Balanço de vagas' : (imp.modo === 'publicar' ? 'Para publicar: quadro e listas' : (imp.modo === 'ocupam' ? 'Quem ocupa vaga' : 'Imprimir'));
+  impPecas.titulo.textContent = imp.modo === 'balanco' ? 'Balanço de vagas' : (imp.modo === 'publicar' ? 'Para publicar: quadro e listas' : (imp.modo === 'ocupam' ? 'Quem ocupa vaga' : (imp.modo === 'termo' ? 'Termo de interesse por vagas remanescentes' : 'Imprimir')));
   impPecas.avisosPub = null;
   impPecas.avisosOcupam = null;
   impPecas.fasesOcupam = null;
+  impPecas.avisosTermo = null;
   impPecas.botao = el('button', { class: 'botao principal', type: 'button', id: 'imp-botao', onclick: imprimirAgora });
   impPecas.lista = null;
   impPecas.secao = null;
@@ -2380,6 +2410,8 @@ function montarOpcoes() {
     partes = opcoesParaPublicar(cfg);
   } else if (imp.modo === 'ocupam') {
     partes = opcoesDeQuemOcupa(cfg);
+  } else if (imp.modo === 'termo') {
+    partes = opcoesDoTermo(cfg);
   } else if (imp.modo === 'lembretes') {
     impPecas.botao.textContent = 'Imprimir os lembretes';
     partes = [el('p', { text: 'Papel para marcar à mão o que falta e entregar ao candidato. Em geral saem três por folha: é só cortar na horizontal.' }),
@@ -2477,6 +2509,9 @@ function montarFolhas() {
     conteudo = folhaDeQuemOcupa(cfg);
     if (impPecas.avisosOcupam) trocarFilhos(impPecas.avisosOcupam, avisosDeQuemOcupa(cfg).map(function (a) { return el('p', { text: a }); }));
     if (impPecas.fasesOcupam) trocarFilhos(impPecas.fasesOcupam, elFasesDeQuemOcupa(cfg));
+  } else if (imp.modo === 'termo') {
+    conteudo = folhaDoTermo(cfg);
+    if (impPecas.avisosTermo) trocarFilhos(impPecas.avisosTermo, avisosDoTermo(cfg).map(function (a) { return el('p', { text: a }); }));
   } else if (imp.modo === 'lembretes') {
     const d = dadosDoLembrete(cfg), itens = [];
     for (let i = 0; i < imp.lembretes; i++) itens.push(elLembrete(cfg, d));
@@ -2489,6 +2524,7 @@ function montarFolhas() {
     conteudo = itens.length ? emPares(itens) : [el('p', { text: 'Informe quantas tiras de cada cota.' })];
   }
   trocarFilhos(folhas, conteudo);
+  folhas.classList.toggle('paisagem', imp.modo === 'termo');      // o termo sai em A4 deitada (revisão 10.2.1)
 }
 
 function imprimirAgora() {
@@ -2745,7 +2781,7 @@ function abrirChamada() {
       cursos: el('div', { class: 'ch-cursos', role: 'group', 'aria-label': 'Curso' }), gravacao: el('span', { class: 'ch-gravacao', role: 'status' }),
       tentar: el('button', { class: 'botao pequeno', type: 'button', id: 'ch-tentar', text: 'Tentar agora', onclick: tentarAgora }),
       avisos: el('div', { class: 'ch-avisos' }), esq: el('div', {}), dir: el('div', {}),
-      busca: el('input', { type: 'search', id: 'ch-busca', placeholder: 'Buscar nome ou inscrição: presença, reintegrar, ficha', 'aria-label': 'Buscar classificável', autocomplete: 'off', spellcheck: 'false' }),
+      busca: el('input', { type: 'search', id: 'ch-busca', placeholder: 'Buscar nome ou inscrição: chegada, reintegrar, ficha', 'aria-label': 'Buscar classificável', autocomplete: 'off', spellcheck: 'false' }),
       forma: el('div', { class: 'ch-forma' }), achados: el('div', {}), abas: el('div', { class: 'ch-abas', role: 'group', 'aria-label': 'O que mostrar' }), historico: el('div', { class: 'ch-historico', hidden: true })
     };
     P.busca.addEventListener('input', function () { cham.busca = P.busca.value; desenharChamada(); });
@@ -2781,7 +2817,7 @@ function desenharChamada() {
   const todos = Object.keys(estado.candidatos).map(visao);
   const naPublica = modoDaChamada(todos) === 'pub';
   P.titulo.textContent = naPublica ? 'Chamada pública' : 'Chamada dos classificáveis';
-  P.busca.placeholder = naPublica ? 'Buscar nome ou inscrição: presença, reintegrar, ficha' : 'Buscar nome ou inscrição: presença, reintegrar, ficha';
+  P.busca.placeholder = naPublica ? 'Buscar nome ou inscrição: chegada, reintegrar, ficha' : 'Buscar nome ou inscrição: chegada, reintegrar, ficha';
   P.busca.setAttribute('aria-label', naPublica ? 'Buscar candidato da chamada pública' : 'Buscar classificável');
   trocarFilhos(P.modos, temPublica() ? [['class', 'Classificáveis'], ['pub', 'Pública']].map(function (m) {
     return el('button', { class: 'botao pequeno', type: 'button', 'aria-pressed': cham.modo === m[0] ? 'true' : 'false', 'data-modo-chamada': m[0], 'data-foco': 'ch-modo:' + m[0], 'data-livre': '', text: m[1],
@@ -2888,7 +2924,7 @@ function elVagaEProximo(d) {
     el('div', { class: 'ch-cartao', 'data-insc': v.insc },
       el('div', { class: 'ch-pos' }, vaga.pos + 'º', el('small', { text: vaga.lista === Regra.GERAL ? 'na lista geral' : 'na lista de ' + vaga.lista })),
       el('div', {}, el('div', { class: 'ch-nome', id: 'ch-proximo', text: v.nome }),
-        el('div', { class: 'ch-meta', text: 'Inscrição ' + v.insc + (v.outras ? ' · ' + v.outras : '') + (v.ch && v.ch.e === 'R' ? ' · reintegrado às ' + soHora(v.ch.em) : '') + (v.pr ? ' · presença registrada às ' + soHora(v.pr.em) : '') })),
+        el('div', { class: 'ch-meta', text: 'Inscrição ' + v.insc + (v.outras ? ' · ' + v.outras : '') + (v.ch && v.ch.e === 'R' ? ' · reintegrado às ' + soHora(v.ch.em) : '') + (v.pr ? ' · chegada registrada às ' + soHora(v.pr.em) : '') })),
       el('div', { class: 'acoes' },
         el('button', { class: 'botao principal', type: 'button', id: 'ch-presente', 'data-foco': 'ch-presente', disabled: travado, text: 'Presente',
           onclick: agir(function () { pedirChamada({ op: 'presente', insc: v.insc, lista: vaga.lista, cota: vaga.cota, origem: vaga.origem, caminho: Regra.caminhoEmTexto(vaga), otimista: true }); }) }),
@@ -2945,8 +2981,8 @@ function motivoNaChamada(v, como) {
   if (como === 'vaga') return 'já ocupa ' + Regra.textoDaVaga(v.cota, ch.o) + (ch.em ? ' · ' + soHora(ch.em) : '');
   if (como === 'ausente') return 'ausente na ' + Regra.nomeDaLista(ch.l || Regra.GERAL) + (ch.em ? ' · ' + soHora(ch.em) : '');
   if (como === 'indeferido') return (v.situacao || 'Indeferida').toLowerCase() + (v.motivo ? ' (' + v.motivo + ')' : '') + (daChamada(v) ? ' · vaga liberada' : '');
-  if (como === 'sem_presenca') return 'sem presença registrada';
-  return [ch.e === 'R' ? 'reintegrado às ' + soHora(ch.em) : '', v.pr ? 'presença às ' + soHora(v.pr.em) : ''].filter(function (x) { return x; }).join(' · ');
+  if (como === 'sem_presenca') return 'sem chegada registrada';
+  return [ch.e === 'R' ? 'reintegrado às ' + soHora(ch.em) : '', v.pr ? 'chegou às ' + soHora(v.pr.em) : ''].filter(function (x) { return x; }).join(' · ');
 }
 function botaoReintegrar(v) {
   return el('button', { class: 'botao pequeno', type: 'button', 'data-reintegrar': v.insc, 'data-foco': 'ch-reintegrar:' + v.insc, disabled: chamadaOcupada(), text: 'Reintegrar',
@@ -3369,10 +3405,134 @@ function opcoesDeQuemOcupa(cfg) {
 }
 
 /* ====================================================================== */
+/* 10c. Termo de interesse por vagas remanescentes (revisão 10.2.1)        */
+/*      Lista para assinar, em ordem alfabética, de quem ainda pode ficar   */
+/*      sem vaga numa chamada. Impressa antes da chamada; assina quem não   */
+/*      obtiver vaga (ou todos, na chegada: quem ficar com vaga é ignorado  */
+/*      depois, no lançamento).                                             */
+/* ====================================================================== */
+const termo = { curso: '', chamada: '', data: '' };
+/** Linhas por página (A4 deitada): cabem com o cabeçalho e a declaração repetidos em todas as páginas. */
+const TERMO_POR_PAGINA = 13;
+
+/** Quem entra no termo: na chamada dos classificáveis, quem ainda não foi chamado ou foi reintegrado; na pública, quem está na lista dela e não foi dado como ausente. */
+function noTermo(v, cfg, chamada) {
+  if (chamada === 'pub') return aptoPublica(v) && !(v.pb && v.pb.e === 'A');
+  return v.lista === cfg.classificavel && !daChamada(v) && !daPublica(v) && !(v.ch && v.ch.e === 'A') && Logica.tipoSituacao(v.situacao) === '';
+}
+/** Integrado: coluna para a assinatura do responsável legal (a tela não recebe a data de nascimento). */
+function termoDoIntegrado(cfg) { return Logica.chave(cfg.modalidade).indexOf('integrado') >= 0; }
+/** E-mail em parte: o começo, o fim do nome e o domínio, para a pessoa reconhecer o seu sem expor o dos outros. */
+function emailEmParte(e) {
+  const t = String(e || '').trim().toLowerCase(), i = t.lastIndexOf('@');
+  if (i < 1) return '';
+  const u = t.slice(0, i), dominio = t.slice(i);
+  return (u.length >= 8 ? u.slice(0, 4) + '•••' + u.slice(-2) : (u.length >= 5 ? u.slice(0, 3) + '•••' + u.slice(-1) : u.slice(0, 1) + '•••')) + dominio;
+}
+/** Telefone em parte: o DDD, os dois primeiros e os quatro últimos dígitos. */
+function telefoneEmParte(t) {
+  let d = String(t || '').replace(/\D/g, '');
+  if (d.length >= 12 && d.slice(0, 2) === '55') d = d.slice(2);
+  if (d.length === 11) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 4) + '•••-' + d.slice(-4);
+  if (d.length === 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 4) + '••-' + d.slice(-4);
+  return d.length >= 4 ? '•••-' + d.slice(-4) : '';
+}
+function inicialDoNome(nome) { return Logica.semAcento(nome).charAt(0).toUpperCase() || '?'; }
+
+/** O curso, a chamada e as pessoas do termo, na ordem alfabética. */
+function dadosDoTermo(cfg) {
+  const todos = Object.keys(estado.candidatos).map(visao);
+  const cursos = cfg.cursos.map(function (c) { return c.nome; });
+  if (cursos.indexOf(termo.curso) < 0) termo.curso = cursos[0] || '';
+  if (termo.chamada !== 'class' && termo.chamada !== 'pub') termo.chamada = modoPadraoDaChamada(todos);
+  if (termo.chamada === 'pub' && !temPublica()) termo.chamada = 'class';
+  const gente = todos.filter(function (v) { return v.curso === termo.curso && noTermo(v, cfg, termo.chamada); })
+    .sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR') || String(a.insc).localeCompare(String(b.insc)); });
+  return { curso: termo.curso, chamada: termo.chamada, gente: gente };
+}
+
+function avisosDoTermo(cfg) {
+  const d = dadosDoTermo(cfg), avisos = [];
+  const semEmail = d.gente.filter(function (v) { return !emailEmParte(v.email); }).length, semTel = d.gente.filter(function (v) { return !telefoneEmParte(v.tel); }).length;
+  if (semEmail) avisos.push((semEmail === 1 ? '1 pessoa está' : semEmail + ' pessoas estão') + ' sem e-mail na planilha: a linha sai com o espaço em branco, para escrever.');
+  if (semTel) avisos.push((semTel === 1 ? '1 pessoa está' : semTel + ' pessoas estão') + ' sem telefone na planilha: a linha sai com o espaço em branco, para escrever.');
+  if (temPendencia()) avisos.push('Há marcações ainda não salvas. Espere a tela dizer "Tudo salvo".');
+  return avisos;
+}
+
+function folhaDoTermo(cfg) {
+  const d = dadosDoTermo(cfg), integrado = termoDoIntegrado(cfg), publica = d.chamada === 'pub';
+  const quando = String(termo.data || '').trim();
+  const sub = ['Edital nº ' + cfg.edital, (cfg.modalidade ? cfg.modalidade + ' em ' : '') + d.curso, cfg.campus ? 'Campus ' + cfg.campus : ''].filter(function (x) { return x; }).join(' · ');
+  const qual = (publica ? 'Chamada pública' : 'Chamada dos classificáveis') + (quando ? ' de ' + quando : '');
+  const colunas = [['Nome', integrado ? '24%' : '28%'], ['Inscrição', '6%'], ['E-mail', integrado ? '20%' : '22%'], ['Telefone', integrado ? '11%' : '12%'],
+    [integrado ? 'Assinatura do candidato' : 'Assinatura', integrado ? '19.5%' : '32%']];
+  if (integrado) colunas.push(['Responsável legal (se menor de 18)', '19.5%']);
+  const declaracao = function () {
+    return el('div', { class: 'tm-decl' },
+      el('p', { text: 'Ao assinar ao lado do meu nome, declaro que compareci a esta chamada e, caso não obtenha vaga nela, tenho interesse em concorrer às vagas remanescentes que vierem a surgir (item 14 do edital). Estou ciente de que:' }),
+      el('ul', {},
+        el('li', { text: publica ? 'a convocação será feita pelo e-mail desta lista, na ordem da classificação geral, em vaga de ampla concorrência;' :
+          'a convocação será feita pelo e-mail desta lista, na ordem da lista de remanescentes, observadas as reservas de vagas;' }),
+        el('li', { text: 'quem não responder no prazo informado no e-mail perde a vez, e a pessoa seguinte é convocada;' }),
+        el('li', { text: 'a inclusão nesta lista assegura apenas a expectativa de direito à vaga.' })),
+      el('p', {}, el('strong', { text: 'Confira o seu e-mail e o seu telefone.' }), ' Se estiverem errados, escreva os certos no espaço abaixo deles.' +
+        (integrado ? ' Candidato menor de 18 anos: assina também o responsável legal, se estiver presente.' : '')));
+  };
+  if (!d.gente.length) {
+    return [el('div', { class: 'lp-cab' }, el('strong', { text: 'Termo de interesse por vagas remanescentes' }), el('span', { text: doProcesso(cfg) })),
+      el('p', { text: d.curso ? 'Ninguém em ' + d.curso + ' pode ficar sem vaga nesta chamada: não há nomes para o termo.' : 'Nenhum curso na aba Config da planilha.' })];
+  }
+  const paginas = [];
+  for (let i = 0; i < d.gente.length; i += TERMO_POR_PAGINA) paginas.push(d.gente.slice(i, i + TERMO_POR_PAGINA));
+  return paginas.map(function (lista, k) {
+    const de = inicialDoNome(lista[0].nome), ate = inicialDoNome(lista[lista.length - 1].nome);
+    return el('div', { class: 'tm-pagina', 'data-pagina': String(k + 1) },
+      el('h3', { text: 'Termo de interesse por vagas remanescentes' }),
+      el('p', { class: 'tm-sub', text: sub }), el('p', { class: 'tm-sub', text: qual }),
+      declaracao(),
+      el('table', { class: 'tm-t' },
+        el('colgroup', {}, colunas.map(function (c) { return el('col', { style: 'width:' + c[1] }); })),
+        el('thead', {}, el('tr', {}, colunas.map(function (c) { return el('th', { text: c[0] }); }))),
+        el('tbody', {}, lista.map(function (v) {
+          return el('tr', { 'data-insc': v.insc }, el('td', { text: v.nome }), el('td', { text: String(v.insc) }),
+            el('td', { class: 'tm-contato' }, emailEmParte(v.email), el('span', { class: 'tm-cor' })), el('td', { class: 'tm-contato' }, telefoneEmParte(v.tel), el('span', { class: 'tm-cor' })),
+            el('td', {}), integrado ? el('td', {}) : null);
+        }))),
+      el('div', { class: 'tm-pe' }, el('span', { text: de === ate ? 'Nomes com ' + de : 'Nomes de ' + de + ' a ' + ate }),
+        el('span', { text: 'Página ' + (k + 1) + ' de ' + paginas.length })));
+  });
+}
+
+function opcoesDoTermo(cfg) {
+  impPecas.botao.textContent = 'Imprimir o termo';
+  const d = dadosDoTermo(cfg);
+  if (!termo.data) termo.data = hoje().slice(0, 10);
+  const grupo = function (rotulo, id, valores, atual, escolher) {
+    return el('div', { class: 'imp-linha imp-secao', id: id, role: 'group', 'aria-label': rotulo }, el('span', { text: rotulo }),
+      valores.map(function (x) {
+        return el('button', { class: 'botao pequeno', type: 'button', 'aria-pressed': atual === x[0] ? 'true' : 'false', 'data-valor': x[0], text: x[1],
+          onclick: function () { if (atual === x[0]) return; escolher(x[0]); montarOpcoes(); desenharImpressao(); } });
+      }));
+  };
+  const data = el('input', { type: 'text', id: 'tm-data', value: termo.data, maxlength: '10', inputmode: 'numeric', placeholder: 'dd/mm/aaaa', 'aria-label': 'Data da chamada', style: 'width:8.5em' });
+  data.addEventListener('input', function () { termo.data = data.value; montarFolhas(); });
+  return [el('p', { text: 'Lista para assinar, em ordem alfabética, de quem ainda pode ficar sem vaga nesta chamada e entrar nas vagas remanescentes: na chamada dos classificáveis, ' +
+      'quem ainda não foi chamado ou foi reintegrado; na pública, quem está na lista dela. Imprima antes da chamada (serve também sem internet), em A4 deitada. Quem ficar com vaga não precisa assinar. ' +
+      'O e-mail e o telefone saem em parte, para cada um reconhecer o seu sem expor o dos outros.' }),
+    (impPecas.avisosTermo = el('div', { class: 'pub-avisos' })),
+    cfg.cursos.length > 1 ? grupo('Curso:', 'tm-curso', cfg.cursos.map(function (c) { return [c.nome, c.nome]; }), d.curso, function (x) { termo.curso = x; }) : null,
+    temPublica() ? grupo('Chamada:', 'tm-chamada', [['class', 'Chamada dos classificáveis'], ['pub', 'Chamada pública']], d.chamada, function (x) { termo.chamada = x; }) : null,
+    el('div', { class: 'imp-linha' }, el('label', { class: 'imp-cota' }, 'Data da chamada', data),
+      el('span', { id: 'tm-quantos', text: d.gente.length + (d.gente.length === 1 ? ' nome' : ' nomes') + ', ' + Math.ceil(d.gente.length / TERMO_POR_PAGINA) + (Math.ceil(d.gente.length / TERMO_POR_PAGINA) === 1 ? ' página' : ' páginas') })),
+    el('div', { class: 'imp-linha' }, impPecas.botao)];
+}
+
+/* ====================================================================== */
 /* 11. O dia da chamada: busca, presença, a chave "só quem teve a presença */
 /*     registrada", regularização do +1 e o histórico (planilha versão 11) */
 /* ====================================================================== */
-const TEXTO_SO_PRESENTES = 'A partir de agora serão chamados apenas os candidatos com presença registrada. Quem está presente e ainda não se apresentou à equipe, apresente-se agora.';
+const TEXTO_SO_PRESENTES = 'A partir de agora serão chamados apenas os candidatos com chegada registrada. Quem chegou e ainda não se apresentou à equipe, apresente-se agora.';
 const hist = { aba: 'chamada', linhas: null, carregando: false, erro: '', recentes: true, imprimindo: false, em: '' };
 
 function temDia() { const cfg = estado.config; return !!(cfg && cfg.dia); }
@@ -3387,16 +3547,16 @@ function elForma(d) {
   const com = aChamar.filter(function (p) { return p.presenca; }).length, sem = aChamar.length - com;
   const ocupada = chamadaOcupada();
   const botao = el('button', { class: 'botao pequeno', type: 'button', id: 'ch-chave', 'aria-pressed': ligada ? 'true' : 'false', 'data-foco': 'ch-chave', disabled: ocupada,
-    text: ligada ? 'Chamando só quem teve a presença registrada' : 'Chamar só quem teve a presença registrada…',
-    title: ligada ? 'Clique para voltar a chamar todos os nomes' : 'A fila passa a pular quem não tem presença registrada',
+    text: ligada ? 'Pulando quem não registrou chegada' : 'Pular quem não registrou chegada…',
+    title: ligada ? 'Clique para voltar a chamar todos os nomes' : 'A fila passa a pular quem não registrou chegada',
     onclick: function () {
       if (chamadaOcupada()) return;
       if (!ligada) { cham.chave = !cham.chave; desenhar(); return; }
       if (window.confirm('Voltar a chamar todos os nomes em ' + d.curso + '? Fica no Registro.')) pedirDia({ op: 'chave', curso: d.curso, valor: false, sem: sem });
     } });
   const painel = cham.chave && !ligada ? el('div', { class: 'ch-chave-painel', id: 'ch-chave-painel' },
-    el('p', {}, 'Ao ligar, a fila de ', el('b', { text: d.curso }), ' pula quem não tem presença registrada (' + sem + (sem === 1 ? ' nome agora' : ' nomes agora') +
-      '). Eles continuam "não chamados" e entram na fila se a presença for registrada depois. Fica no Registro, com seu nome e a hora.'),
+    el('p', {}, 'Ao ligar, a fila de ', el('b', { text: d.curso }), ' pula quem não registrou chegada (' + sem + (sem === 1 ? ' nome agora' : ' nomes agora') +
+      '). Eles continuam "não chamados" e entram na fila se a chegada for registrada depois. Fica no Registro, com seu nome e a hora.'),
     el('p', { class: 'ch-ler' }, el('small', { text: 'Para ler em voz alta:' }), el('span', { text: TEXTO_SO_PRESENTES })),
     el('div', { class: 'acoes' },
       el('button', { class: 'botao principal pequeno', type: 'button', id: 'ch-chave-ok', disabled: ocupada, text: 'Ligar', onclick: function () {
@@ -3405,9 +3565,9 @@ function elForma(d) {
         pedirDia({ op: 'chave', curso: d.curso, valor: true, sem: sem });
       } }),
       el('button', { class: 'botao pequeno', type: 'button', text: 'Cancelar', onclick: function () { cham.chave = false; desenhar(); } }))) : null;
-  return [el('span', { class: 'ch-presencas', id: 'ch-presencas', text: 'Presença registrada: ' + com + ' de ' + aChamar.length + ' ainda não chamados' }), botao, painel,
-    ligada && sem ? el('span', { class: 'ch-pulando', text: sem + (sem === 1 ? ' nome sem presença está sendo pulado' : ' nomes sem presença estão sendo pulados') +
-      (com ? '' : '. Para registrar quem chegou: botão "Presença" ao lado do nome, na lista, ou a busca') }) : null];
+  return [el('span', { class: 'ch-presencas', id: 'ch-presencas', text: 'Chegada registrada: ' + com + ' de ' + aChamar.length + ' ainda não chamados' }), botao, painel,
+    ligada && sem ? el('span', { class: 'ch-pulando', text: sem + (sem === 1 ? ' nome sem chegada registrada está sendo pulado' : ' nomes sem chegada registrada estão sendo pulados') +
+      (com ? '' : '. Para registrar quem chegou: botão "Chegou" ao lado do nome, na lista, ou a busca') }) : null];
 }
 
 /** Resultado da busca: o classificável e o que dá para fazer com ele (presença, reintegrar, ficha, trocar a vaga). */
@@ -3429,10 +3589,10 @@ function elAchados(d, todos) {
     else situacao = fixa ? (v.situacao || '').toLowerCase() : 'não chamado';
     const acoes = [];
     if (temDia() && ch.e !== 'P' && !fixa) {
-      if (!v.pr) acoes.push(el('button', { class: 'botao principal pequeno', type: 'button', 'data-presenca': v.insc, 'data-foco': 'ch-presenca:' + v.insc, text: 'Registrar presença',
+      if (!v.pr) acoes.push(el('button', { class: 'botao principal pequeno', type: 'button', 'data-presenca': v.insc, 'data-foco': 'ch-presenca:' + v.insc, text: 'Registrar chegada',
         onclick: function () { pedirDia({ op: 'presenca', insc: v.insc, valor: true, otimista: true }); limpar(); desenhar(); } }));
-      else acoes.push(el('button', { class: 'botao pequeno', type: 'button', 'data-sem-presenca': v.insc, text: 'Apagar presença',
-        onclick: function () { if (window.confirm('Apagar a presença de ' + v.nome + '?')) { pedirDia({ op: 'presenca', insc: v.insc, valor: false, otimista: true }); desenhar(); } } }));
+      else acoes.push(el('button', { class: 'botao pequeno', type: 'button', 'data-sem-presenca': v.insc, text: 'Apagar chegada',
+        onclick: function () { if (window.confirm('Apagar a chegada de ' + v.nome + '?')) { pedirDia({ op: 'presenca', insc: v.insc, valor: false, otimista: true }); desenhar(); } } }));
     }
     if (ch.e === 'A') acoes.push(el('button', { class: 'botao pequeno', type: 'button', 'data-reintegrar-busca': v.insc, disabled: ocupada, text: 'Reintegrar',
       title: 'Chegou depois: volta às listas e pode ser chamado para as vagas que ainda faltam',
@@ -3445,7 +3605,7 @@ function elAchados(d, todos) {
     if (!doCurso) acoes.push(el('button', { class: 'botao pequeno', type: 'button', 'data-livre': '', text: 'Ir para ' + v.curso, onclick: function () { cham.curso = v.curso; cham.troca = null; cham.proximo = ''; desenhar(); } }));
     return el('li', { 'data-insc': v.insc },
       el('span', {}, el('span', { class: 'ch-n', text: v.nome }),
-        el('span', { class: 'ch-m', text: ['inscrição ' + v.insc, doCurso ? '' : v.curso, v.outras, situacao, v.pr ? 'presença às ' + soHora(v.pr.em) + (v.pr.por ? ' (por ' + v.pr.por + ')' : '') : ''].filter(function (x) { return x; }).join(' · ') })),
+        el('span', { class: 'ch-m', text: ['inscrição ' + v.insc, doCurso ? '' : v.curso, v.outras, situacao, v.pr ? 'chegou às ' + soHora(v.pr.em) + (v.pr.por ? ' (por ' + v.pr.por + ')' : '') : ''].filter(function (x) { return x; }).join(' · ') })),
       el('span', { class: 'acoes' }, acoes));
   });
   return el('section', { class: 'ch-bloco ch-achados', id: 'ch-achados' },
@@ -3477,7 +3637,7 @@ function elRegularizar(d) {
 /** Na lista da vez: registra que a pessoa chegou. Não ocupa vaga: a vaga vem com o "Presente", quando o nome é chamado. */
 function botaoPresenca(v, como) {
   if (!temDia() || v.pr || (como !== 'livre' && como !== 'sem_presenca')) return el('span', {});
-  return el('button', { class: 'botao pequeno', type: 'button', 'data-presenca-lista': v.insc, 'data-foco': 'ch-presenca-lista:' + v.insc, text: 'Presença',
+  return el('button', { class: 'botao pequeno', type: 'button', 'data-presenca-lista': v.insc, 'data-foco': 'ch-presenca-lista:' + v.insc, text: 'Chegou',
     title: 'Registra que a pessoa chegou. Ainda não ocupa vaga: isso acontece com o "Presente", quando o nome for chamado.',
     onclick: function () { pedirDia({ op: 'presenca', insc: v.insc, valor: true, otimista: true }); } });
 }
@@ -3938,7 +4098,7 @@ function elPubVaga(d) {
   // depois de um clique no cartão, o seguinte só vale passado um instante: um clique duplo não pode cair no próximo nome
   const agir = function (fazer) { return function () { if (Date.now() < cham.trancadoAte || chamadaOcupada()) return; cham.trancadoAte = Date.now() + 450; fazer(); }; };
   const meta = ['Inscrição ' + v.insc, v.nt !== undefined && v.nt !== '' ? 'pontuação ' + notaEmTexto(v.nt, casasDasNotas([v])) : '', Number(v.g) ? 'classificação geral ' + v.g + 'º' : '', origemNaPublica(v),
-    v.pb && v.pb.e === 'R' ? 'reintegrado às ' + soHora(v.pb.em) : '', v.pr ? 'presença registrada às ' + soHora(v.pr.em) : ''].filter(function (t) { return t; });
+    v.pb && v.pb.e === 'R' ? 'reintegrado às ' + soHora(v.pb.em) : '', v.pr ? 'chegada registrada às ' + soHora(v.pr.em) : ''].filter(function (t) { return t; });
   return el('section', { class: 'ch-bloco' }, entregue,
     el('div', { class: 'ch-vaga' }, el('div', { class: 'ch-rotulo', text: rotulo + ' · ' + (d.restam === 1 ? 'resta 1 vaga' : 'restam ' + d.restam + ' vagas') }),
       el('p', { class: 'ch-grande', id: 'ch-vaga-titulo', text: 'Vaga de ampla concorrência' }),
@@ -3970,8 +4130,8 @@ function motivoNaPublica(x) {
   if (x.como === 'vaga') return 'com vaga' + (pb.f ? ' · ficha ' + pb.f : '') + (pb.em ? ' · ' + soHora(pb.em) : '');
   if (x.como === 'ausente') return 'ausente' + (pb.em ? ' · ' + soHora(pb.em) : '');
   if (x.como === 'indeferido') return 'teve vaga; depois, ' + (v.situacao || 'indeferida').toLowerCase() + (v.motivo ? ' (' + v.motivo + ')' : '') + ' · vaga liberada';
-  if (x.como === 'sem_presenca') return 'sem presença registrada';
-  return [pb.e === 'R' ? 'reintegrado às ' + soHora(pb.em) : '', v.pr ? 'presença às ' + soHora(v.pr.em) : ''].filter(function (t) { return t; }).join(' · ');
+  if (x.como === 'sem_presenca') return 'sem chegada registrada';
+  return [pb.e === 'R' ? 'reintegrado às ' + soHora(pb.em) : '', v.pr ? 'chegou às ' + soHora(v.pr.em) : ''].filter(function (t) { return t; }).join(' · ');
 }
 
 /** A lista única, inteira e na ordem: o próximo em destaque; em cinza, quem não pode ser chamado, com o motivo. */
@@ -4069,10 +4229,10 @@ function elPubAchados(d, todos) {
     const situacao = item && item.como !== 'livre' ? motivoNaPublica(item) : (pb.e === 'P' ? 'com vaga' : (pb.e === 'A' ? 'ausente às ' + soHora(pb.em) : (pb.e === 'R' ? 'reintegrado às ' + soHora(pb.em) : 'não chamado')));
     const acoes = [];
     if (temDia() && pb.e !== 'P') {
-      if (!v.pr) acoes.push(el('button', { class: 'botao principal pequeno', type: 'button', 'data-presenca': v.insc, 'data-foco': 'ch-presenca:' + v.insc, text: 'Registrar presença',
+      if (!v.pr) acoes.push(el('button', { class: 'botao principal pequeno', type: 'button', 'data-presenca': v.insc, 'data-foco': 'ch-presenca:' + v.insc, text: 'Registrar chegada',
         onclick: function () { pedirDia({ op: 'presenca', insc: v.insc, valor: true, otimista: true }); limpar(); desenhar(); } }));
-      else acoes.push(el('button', { class: 'botao pequeno', type: 'button', 'data-sem-presenca': v.insc, text: 'Apagar presença',
-        onclick: function () { if (window.confirm('Apagar a presença de ' + v.nome + '?')) { pedirDia({ op: 'presenca', insc: v.insc, valor: false, otimista: true }); desenhar(); } } }));
+      else acoes.push(el('button', { class: 'botao pequeno', type: 'button', 'data-sem-presenca': v.insc, text: 'Apagar chegada',
+        onclick: function () { if (window.confirm('Apagar a chegada de ' + v.nome + '?')) { pedirDia({ op: 'presenca', insc: v.insc, valor: false, otimista: true }); desenhar(); } } }));
     }
     if (pb.e === 'A') acoes.push(el('button', { class: 'botao pequeno', type: 'button', 'data-reintegrar-busca': v.insc, disabled: ocupada, text: 'Reintegrar',
       onclick: function () { if (chamadaOcupada()) return; pedirPublica({ op: 'reintegrar', insc: v.insc, otimista: true }); limpar(); desenhar(); } }));
@@ -4080,7 +4240,7 @@ function elPubAchados(d, todos) {
     if (!doCurso) acoes.push(el('button', { class: 'botao pequeno', type: 'button', 'data-livre': '', text: 'Ir para ' + v.curso, onclick: function () { cham.curso = v.curso; cham.proximo = ''; desenhar(); } }));
     return el('li', { 'data-insc': v.insc },
       el('span', {}, el('span', { class: 'ch-n', text: (item ? item.ordem + 'º · ' : '') + v.nome }),
-        el('span', { class: 'ch-m', text: ['inscrição ' + v.insc, doCurso ? '' : v.curso, origemNaPublica(v), situacao, v.pr ? 'presença às ' + soHora(v.pr.em) + (v.pr.por ? ' (por ' + v.pr.por + ')' : '') : ''].filter(function (t) { return t; }).join(' · ') })),
+        el('span', { class: 'ch-m', text: ['inscrição ' + v.insc, doCurso ? '' : v.curso, origemNaPublica(v), situacao, v.pr ? 'chegou às ' + soHora(v.pr.em) + (v.pr.por ? ' (por ' + v.pr.por + ')' : '') : ''].filter(function (t) { return t; }).join(' · ') })),
       el('span', { class: 'acoes' }, acoes));
   });
   return el('section', { class: 'ch-bloco ch-achados', id: 'ch-achados' },
